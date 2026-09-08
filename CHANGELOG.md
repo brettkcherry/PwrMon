@@ -4,6 +4,8 @@ Notable changes to PwrMon. Format loosely follows [Keep a Changelog](https://kee
 
 ## [Unreleased]
 
+## [1.6.3] — 2026-09-08
+
 ### Changed
 
 - **The mini graph now opens at a one-minute window and widens to your chosen one as data
@@ -32,6 +34,15 @@ Notable changes to PwrMon. Format loosely follows [Keep a Changelog](https://kee
   `%LocalAppData%\PwrMon\logs\` — so a run wrote plausible-looking `drain-on-AC alert` lines
   into the live diagnostic record, and those were briefly mistaken for the real incident while
   investigating the bug above.
+- **"Start PwrMon at logon" could not be turned off, and didn't say why.** Two causes. A logon
+  task that exists but is *disabled* still counted as autostart being on, because
+  `schtasks /Query` exits 0 either way — so a task switched off elsewhere left the checkbox
+  re-ticking itself. The enabled flag now comes from the task definition via `/XML`, whose
+  element names are fixed where the Status column is localised. Separately, removing a
+  highest-privileges logon task needs administrator rights; unelevated the delete failed
+  silently and the tick snapped straight back, which is indistinguishable from a broken
+  control. PwrMon now offers to restart elevated, and the note beside the checkbox names the
+  reason.
 
 ## [1.6.2] — 2026-08-15
 

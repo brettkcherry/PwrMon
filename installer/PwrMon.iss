@@ -5,7 +5,7 @@
 
 ; Keep AppVersion in step with <Version> in src\PwrMon\PwrMon.csproj.
 #define AppName "PwrMon"
-#define AppVersion "1.6.2"
+#define AppVersion "1.6.3"
 #define AppExe "PwrMon.exe"
 #define AppPublisher "Brett Cherry"
 #define AppURL "https://github.com/brettkcherry/PwrMon"
