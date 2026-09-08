@@ -276,6 +276,24 @@ public partial class SettingsWindow : Window
         {
             StartupHelper.Disable();
             RefreshAutostartState();
+
+            // Deleting a RunLevel=Highest logon task needs admin, so unelevated the delete just
+            // fails and the box springs back ticked with no explanation — which reads as the
+            // checkbox being broken. Offer the elevation it actually needs.
+            if (StartupHelper.ElevatedTaskExists())
+            {
+                var restart = MessageBox.Show(this,
+                    "Turning autostart off needs administrator rights.\n\n" +
+                    "PwrMon starts at logon from a Task Scheduler entry that runs with highest " +
+                    "privileges, and only an administrator can remove it.\n\n" +
+                    "Restart PwrMon as administrator and turn it off now?",
+                    "PwrMon — autostart", MessageBoxButton.YesNo, MessageBoxImage.Information);
+
+                if (restart == MessageBoxResult.Yes && !StartupHelper.RestartElevated())
+                    MessageBox.Show(this,
+                        "PwrMon was not restarted, so autostart is unchanged.",
+                        "PwrMon", MessageBoxButton.OK, MessageBoxImage.Information);
+            }
             return;
         }
 
@@ -316,12 +334,17 @@ public partial class SettingsWindow : Window
         ChkAutostartElevated.IsChecked = task;
         ChkAutostartElevated.IsEnabled = _elevated;
 
-        // Installers before v1.6.2 wrote their own machine-wide autostart entry, which needs
-        // admin to remove. Say so inline instead of in a dialog: it's rare, it's not the
-        // user's mistake, and reinstalling clears it without them doing anything.
-        AutostartNote.Text = machine && !_elevated
-            ? "A machine-wide entry from an older install is also starting PwrMon. "
-              + "Run PwrMon as administrator to remove it, or reinstall to clear it."
+        // Each note answers the question the current state actually raises, most specific first.
+        // Installers before v1.6.2 wrote their own machine-wide entry, which needs admin to
+        // remove; a highest-privileges logon task needs admin to remove too. Both are stated
+        // inline rather than in a dialog — neither is the user's mistake.
+        AutostartNote.Text =
+            machine && !_elevated
+                ? "A machine-wide entry from an older install is also starting PwrMon. "
+                  + "Run PwrMon as administrator to remove it, or reinstall to clear it."
+            : StartupHelper.ElevatedTaskExists() && !_elevated
+                ? "Started by a Task Scheduler entry with highest privileges. "
+                  + "Removing it needs administrator rights."
             : _elevated
                 ? "Creates a Task Scheduler entry with highest privileges."
                 : "Run PwrMon as administrator to enable the elevated option.";

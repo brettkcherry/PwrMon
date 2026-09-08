@@ -47,4 +47,35 @@ public class StartupHelperTests
     {
         Assert.True(StartupHelper.IsReplaceableByNonAdmins(@"Z:\no\such\volume\PwrMon.exe"));
     }
+
+    // ── task-definition parsing ─────────────────────────────────────────────────────
+    // `schtasks /Query` exits 0 for a task that exists but is switched off, so presence alone
+    // read as "autostart on": a task disabled in Task Scheduler left the Settings checkbox
+    // re-ticking itself with no way to clear it (observed 2026-09-08). The enabled flag has to
+    // come out of the definition, and out of /XML rather than the listing — the Status column
+    // is localised, these element names are not.
+
+    private const string EnabledTask = """
+        <?xml version="1.0" encoding="UTF-16"?>
+        <Task version="1.2"><Settings><Enabled>true</Enabled></Settings></Task>
+        """;
+
+    private const string DisabledTask = """
+        <?xml version="1.0" encoding="UTF-16"?>
+        <Task version="1.2"><Settings><Enabled>false</Enabled></Settings></Task>
+        """;
+
+    [Fact]
+    public void EnabledTaskXml_IsNotDisabled() => Assert.False(StartupHelper.TaskXmlSaysDisabled(EnabledTask));
+
+    [Fact]
+    public void DisabledTaskXml_IsDisabled() => Assert.True(StartupHelper.TaskXmlSaysDisabled(DisabledTask));
+
+    [Fact]
+    public void TaskXml_WithoutAnEnabledElement_CountsAsEnabled()
+    {
+        // absent means enabled in the Task Scheduler schema, so failing closed here would
+        // hide a real autostart entry rather than surface it
+        Assert.False(StartupHelper.TaskXmlSaysDisabled("<Task><Settings/></Task>"));
+    }
 }

@@ -110,18 +110,40 @@ public static class StartupHelper
         return key?.GetValue(AppName) is string;
     }
 
-    public static bool IsElevatedTaskEnabled()
+    /// <summary>
+    /// True when the logon task exists <i>and is enabled</i>.
+    ///
+    /// Exit code alone isn't enough: <c>schtasks /Query</c> returns 0 for a task that is present
+    /// but disabled, so a task switched off in Task Scheduler (or Autorun Organizer) still read
+    /// as "autostart on" and the Settings checkbox kept re-ticking itself. The state is read from
+    /// <c>/XML</c> rather than the human-readable listing because the XML element names are
+    /// fixed, while the Status column is localised — parsing "Disabled" only works in English.
+    /// </summary>
+    public static bool IsElevatedTaskEnabled() => QueryTask() is { } xml && !TaskXmlSaysDisabled(xml);
+
+    /// <summary>The task's definition XML, or null when it doesn't exist / can't be read.</summary>
+    private static string? QueryTask()
     {
         try
         {
-            var psi = new ProcessStartInfo("schtasks", $"/Query /TN \"{TaskName}\"")
+            var psi = new ProcessStartInfo("schtasks", $"/Query /TN \"{TaskName}\" /XML")
             { CreateNoWindow = true, UseShellExecute = false, RedirectStandardOutput = true, RedirectStandardError = true };
             using var p = Process.Start(psi);
-            p!.WaitForExit(5000);
-            return p.ExitCode == 0;
+            var xml = p!.StandardOutput.ReadToEnd();
+            p.WaitForExit(5000);
+            return p.ExitCode == 0 ? xml : null;
         }
-        catch { return false; }
+        catch { return null; }
     }
+
+    /// <summary>Reads Settings/Enabled out of a task definition. Absent means enabled, which is
+    /// the schema's own default. Internal so the parse can be tested without a real task.</summary>
+    internal static bool TaskXmlSaysDisabled(string xml) =>
+        xml.Contains("<Enabled>false</Enabled>", StringComparison.OrdinalIgnoreCase);
+
+    /// <summary>True when the logon task is present at all, enabled or not — which is what
+    /// decides whether turning autostart off still has work left to do.</summary>
+    public static bool ElevatedTaskExists() => QueryTask() is not null;
 
     /// <summary>Clears every autostart mechanism: this app's own HKCU Run key and scheduled
     /// task, plus the machine-wide HKLM entry written by installers before v1.6.2. The last
